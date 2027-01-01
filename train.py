@@ -14,6 +14,7 @@ p.add_argument("--batch", type=int, default=16)
 p.add_argument("--max_len", type=int, default=128)
 p.add_argument("--config", default=None, help="keep only rows with this config value")
 p.add_argument("--out", default="models/deberta-fallacy")
+p.add_argument("--no_bf16", action="store_true")
 args = p.parse_args()
 
 ds = load_dataset("tasksource/logical-fallacy")
@@ -51,7 +52,7 @@ training_args = TrainingArguments(
     load_best_model_at_end=True,
     metric_for_best_model="macro_f1",
     save_total_limit=1,
-    bf16=True,
+    bf16= args.no_bf16,
     logging_steps=20,
     report_to="none",
 )

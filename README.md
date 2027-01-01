@@ -53,15 +53,21 @@ The test score is the one to trust: the dev set was used to choose the model and
 
 ## Experiments
 
-All runs use the `edu` part of the dataset, learning rate 2e-5, batch size 16, max length 128 tokens, bf16.
+All runs use the `edu` part of the dataset, batch size 16 and max length 128 tokens. Unless noted, learning rate 2e-5 and bf16. Logs for every run are in [results/](results/).
 
-| Model | Epochs | Dev accuracy | Dev macro-F1 | Training time | Peak VRAM | Notes |
-|---|---|---|---|---|---|---|
-| DeBERTa-v3-base | 5 | 0.203 | 0.026 | 1.3 min | 3.54 GB | Collapsed (see below) |
-| RoBERTa-base | 5 | ~0.69 | 0.607–0.618 | 1.4 min | 2.59 GB | Two runs, similar results |
-| RoBERTa-base | 8 | 0.723 | **0.704** | 2.3 min | 2.59 GB | Best; selected as final model |
+| Model | Precision | LR | Epochs | Dev accuracy | Dev macro-F1 | Training time | Result |
+|---|---|---|---|---|---|---|---|
+| DeBERTa-v3-base | bf16 | 2e-5 | 5 | 0.203 | 0.026 | 1.3 min | no learning (majority class) |
+| DeBERTa-v3-base | fp32 | 2e-5 | 5 | 0.203 | 0.026 | 2.0 min | no learning, stable |
+| DeBERTa-v3-base | bf16 | 1e-5 | 5 | 0.120 | 0.016 | 1.5 min | diverged to NaN in epoch 1 |
+| DeBERTa-v3-base | bf16 | 5e-5 | 5 | 0.120 | 0.016 | 1.4 min | diverged to NaN in epoch 1 |
+| DeBERTa-v3-base | fp32 | 3e-5 | 15 | 0.203 | 0.026 | 4.7 min | no learning, then diverged to NaN in epoch 3 |
+| RoBERTa-base | bf16 | 2e-5 | 5 | ~0.69 | 0.607–0.618 | 1.4 min | learned normally (two runs) |
+| RoBERTa-base | bf16 | 2e-5 | 8 | 0.723 | **0.704** | 2.3 min | best; selected as final model |
 
-**Debugging the DeBERTa collapse.** The first DeBERTa run trained without errors but learned nothing:
+### Investigating the DeBERTa failure
+
+The first DeBERTa run trained without errors but learned nothing:
 
 - dev accuracy stayed at exactly 0.2033 after every epoch, the share of the largest class, meaning the model predicted the same class for every sentence;
 - macro-F1 of 0.026 matches that exactly: one class with F1 ≈ 0.34, twelve classes with F1 = 0, averaged over 13;
@@ -69,7 +75,19 @@ All runs use the `edu` part of the dataset, learning rate 2e-5, batch size 16, m
 
 ![DeBERTa training log: dev accuracy stuck at 0.2033 every epoch](docs/images/deberta-collapse.png)
 
-To separate a model problem from a script or data problem, the same script was run with only the model changed to RoBERTa-base. RoBERTa learned normally, so the collapse is specific to DeBERTa in this setup. DeBERTa-v3 is known to be unstable with 16-bit training; testing it in full precision is a planned next step.
+I then tested possible causes one at a time:
+
+| Hypothesis | Test | Outcome |
+|---|---|---|
+| Bug in the script or data | same script with only the model changed to RoBERTa-base | ruled out: RoBERTa learned normally |
+| Broken tokenization | tokenized a sample sentence with DeBERTa's tokenizer | ruled out: clean word pieces, no unknown tokens |
+| 16-bit precision (bf16) | full-precision (fp32) run, `--no_bf16` | partly: bf16 makes it diverge to NaN faster, but fp32 does not fix it |
+| Learning rate | 1e-5, 3e-5 and 5e-5 | ruled out as the sole cause: every rate failed |
+| Too little training | fp32, 15 epochs | ruled out: stuck at chance level, then diverged |
+
+In the 15-epoch fp32 run the gradient norm jumped above **30,000** and the loss from 2.5 to over 800 in epoch 2, even though the Trainer clips gradients by default (`max_grad_norm = 1.0`). That points to the model producing extreme values in its forward pass rather than to the optimisation settings.
+
+**Conclusion so far:** the failure is specific to DeBERTa-v3 in this environment, not to the pipeline or data. DeBERTa-v3-base is routinely fine-tuned with these settings, so the most likely remaining cause is a compatibility issue with the very recent stack (transformers 5, PyTorch 2.11, Python 3.14). This is a hypothesis: the next step is to run the same script in an environment with older versions and check whether DeBERTa trains there.
 
 **More epochs.** With 5 epochs, dev macro-F1 was still rising at the last epoch, so training was extended to 8 epochs (0.607 → 0.704). After epoch 5 the dev loss rose slightly while F1 kept improving, and the final training loss (~0.15) was far below the dev loss (~1.09): the model becomes overconfident on its remaining mistakes, an early sign of overfitting.
 
@@ -196,7 +214,7 @@ docs/images/            screenshots used in this README
 
 ## Next steps
 
-- Re-run DeBERTa-v3 in full precision to confirm the cause of the collapse
+- Test DeBERTa-v3 in an older environment (Python 3.12, transformers 4.x) to confirm whether the failure is a library compatibility issue
 - Several random seeds per model, reporting mean ± spread
 - Class weighting or oversampling to help rare fallacies
 - Cross-domain test: train on general examples, test on climate claims
