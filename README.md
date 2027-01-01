@@ -2,6 +2,8 @@
 
 Fine-tuning pretrained transformer models to classify **13 types of logical fallacies** in short English arguments, trained on a laptop GPU (NVIDIA RTX 5060, 8 GB) under WSL2.
 
+**Model on Hugging Face:** [sushmithamjsh/roberta-base-logical-fallacy](https://huggingface.co/sushmithamjsh/roberta-base-logical-fallacy)
+
 **Example**
 
 > "Everyone I know loves this phone, so it must be the best phone ever made."
@@ -116,7 +118,10 @@ python evaluate.py --model_dir models/roberta-fallacy-8ep --config edu
 explore.py      data exploration: splits, class balance, examples, text length
 train.py        fine-tuning with the Hugging Face Trainer, best epoch kept by dev macro-F1
 evaluate.py     final test-set evaluation and confusion matrix
+push.py         uploads the final model and model card to Hugging Face
+model_card.md   the model's page on Hugging Face
 results/        training logs, test metrics, confusion matrix
+docs/images/    screenshots used in this README
 ```
 
 ## Next steps
