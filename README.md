@@ -1,6 +1,6 @@
 # Logical Fallacy Detection with Fine-Tuned Transformers
 
-Fine-tuning pretrained transformer models to classify **13 types of logical fallacies** in short English arguments, trained on a laptop GPU (NVIDIA RTX 5060, 8 GB) under WSL2, published on Hugging Face and served as a FastAPI service in Docker.
+Fine-tuning pretrained transformer models to classify **13 types of logical fallacies** in short English arguments, trained on a laptop GPU (NVIDIA RTX 5060, 8 GB) under WSL2, published on Hugging Face, and served as a FastAPI service in Docker on Kubernetes (k3d).
 
 **Model on Hugging Face:** [sushmithamjsh/roberta-base-logical-fallacy](https://huggingface.co/sushmithamjsh/roberta-base-logical-fallacy)
 
@@ -152,6 +152,31 @@ pip install -r requirements-api.txt
 uvicorn app.main:app
 ```
 
+## Deploying on Kubernetes
+
+The container runs on a local Kubernetes cluster created with [k3d](https://k3d.io/) (k3s inside Docker): one control-plane node and one worker node. The manifests are in `k8s/`.
+
+- **Deployment** (`k8s/deployment.yaml`): one replica, CPU and memory requests and limits, and two probes on `/health`:
+  - a **readiness probe**, so traffic only reaches the pod once the model has loaded (about 40–60 s after start)
+  - a **liveness probe** with a longer initial delay, so Kubernetes restarts a frozen container without killing it while the model is still loading
+- **Service** (`k8s/service.yaml`): a stable cluster address on port 80, forwarding to the API on port 8000
+
+```bash
+k3d cluster create fallacy --agents 1
+k3d image import fallacy-detector:latest -c fallacy   # copy the local image into the cluster
+kubectl apply -f k8s/
+kubectl port-forward service/fallacy-detector 8080:80
+curl localhost:8080/health
+```
+
+The image is imported rather than pulled from a registry, so the Deployment uses `imagePullPolicy: IfNotPresent`; without it, Kubernetes would try to pull the `latest` tag from Docker Hub and fail with `ErrImagePull`.
+
+**Self-healing.** Deleting the running pod on purpose, Kubernetes immediately created a replacement. It became ready (`1/1`) once the model had loaded, and the API answered again without any manual restart:
+
+![Kubernetes replacing a deleted pod](docs/images/k8s-self-healing.png)
+
+The model is served on CPU: the image uses CPU-only PyTorch, because single-sentence predictions are fast enough without a GPU, and the GPU was only needed for training.
+
 ## Project structure
 
 ```
@@ -162,6 +187,7 @@ push.py                 uploads the final model and model card to Hugging Face
 model_card.md           the model's page on Hugging Face
 app/main.py             FastAPI service with /health and /predict
 Dockerfile              container image for the API (CPU-only PyTorch)
+k8s/                    Kubernetes Deployment and Service
 requirements.txt        packages for training and evaluation
 requirements-api.txt    packages for the API only
 results/                training logs, test metrics, confusion matrix
@@ -175,5 +201,5 @@ docs/images/            screenshots used in this README
 - Class weighting or oversampling to help rare fallacies
 - Cross-domain test: train on general examples, test on climate claims
 - Compare with zero-shot prompting and QLoRA fine-tuning of a small open LLM
-- Deploy the container on Kubernetes (k3d + ArgoCD) with a liveness probe on `/health` and Prometheus monitoring
+- GitOps deployment with ArgoCD, and Prometheus/Grafana monitoring of request latency and prediction distribution
 - MLflow experiment tracking and a GitHub Actions pipeline with an evaluation quality gate
