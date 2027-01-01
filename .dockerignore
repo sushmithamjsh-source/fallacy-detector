@@ -1,0 +1,6 @@
+venv/
+models/
+checkpoints/
+results/
+docs/
+.git/

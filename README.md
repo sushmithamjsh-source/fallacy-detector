@@ -1,13 +1,13 @@
 # Logical Fallacy Detection with Fine-Tuned Transformers
 
-Fine-tuning pretrained transformer models to classify **13 types of logical fallacies** in short English arguments, trained on a laptop GPU (NVIDIA RTX 5060, 8 GB) under WSL2.
+Fine-tuning pretrained transformer models to classify **13 types of logical fallacies** in short English arguments, trained on a laptop GPU (NVIDIA RTX 5060, 8 GB) under WSL2, published on Hugging Face and served as a FastAPI service in Docker.
 
 **Model on Hugging Face:** [sushmithamjsh/roberta-base-logical-fallacy](https://huggingface.co/sushmithamjsh/roberta-base-logical-fallacy)
 
 **Example**
 
-> "Everyone I know loves this phone, so it must be the best phone ever made."
-> → *faulty generalization*
+> "Either you support this plan or you want the city to fail."
+> → *false dilemma* (97% confidence)
 
 ## Results
 
@@ -112,16 +112,60 @@ python evaluate.py --model_dir models/roberta-fallacy-8ep --config edu
 
 `evaluate.py` writes the test metrics, per-class report and confusion matrix to `results/`.
 
+## Serving the model as an API
+
+A small FastAPI service (`app/main.py`) loads the model from the Hugging Face Hub once at startup and exposes two endpoints:
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/health` | GET | liveness check, does not touch the model |
+| `/predict` | POST | returns the top 3 fallacies with confidence scores |
+
+**Run with Docker** (CPU-only PyTorch, so no GPU needed):
+
+```bash
+docker build -t fallacy-detector .
+docker run -p 8000:8000 fallacy-detector
+```
+
+**Try it:**
+
+```bash
+curl -X POST localhost:8000/predict -H "Content-Type: application/json" \
+  -d '{"text": "Either you support this plan or you want the city to fail."}'
+```
+
+```json
+{"text": "Either you support this plan or you want the city to fail.",
+ "top_predictions": [
+   {"label": "false dilemma", "score": 0.971},
+   {"label": "appeal to emotion", "score": 0.005},
+   {"label": "fallacy of credibility", "score": 0.004}]}
+```
+
+Interactive API docs are available at `http://localhost:8000/docs`.
+
+**Run without Docker:**
+
+```bash
+pip install -r requirements-api.txt
+uvicorn app.main:app
+```
+
 ## Project structure
 
 ```
-explore.py      data exploration: splits, class balance, examples, text length
-train.py        fine-tuning with the Hugging Face Trainer, best epoch kept by dev macro-F1
-evaluate.py     final test-set evaluation and confusion matrix
-push.py         uploads the final model and model card to Hugging Face
-model_card.md   the model's page on Hugging Face
-results/        training logs, test metrics, confusion matrix
-docs/images/    screenshots used in this README
+explore.py              data exploration: splits, class balance, examples, text length
+train.py                fine-tuning with the Hugging Face Trainer, best epoch kept by dev macro-F1
+evaluate.py             final test-set evaluation and confusion matrix
+push.py                 uploads the final model and model card to Hugging Face
+model_card.md           the model's page on Hugging Face
+app/main.py             FastAPI service with /health and /predict
+Dockerfile              container image for the API (CPU-only PyTorch)
+requirements.txt        packages for training and evaluation
+requirements-api.txt    packages for the API only
+results/                training logs, test metrics, confusion matrix
+docs/images/            screenshots used in this README
 ```
 
 ## Next steps
@@ -131,5 +175,5 @@ docs/images/    screenshots used in this README
 - Class weighting or oversampling to help rare fallacies
 - Cross-domain test: train on general examples, test on climate claims
 - Compare with zero-shot prompting and QLoRA fine-tuning of a small open LLM
-- Serve the model with FastAPI and Docker, deploy on Kubernetes (k3d + ArgoCD) with Prometheus monitoring
+- Deploy the container on Kubernetes (k3d + ArgoCD) with a liveness probe on `/health` and Prometheus monitoring
 - MLflow experiment tracking and a GitHub Actions pipeline with an evaluation quality gate

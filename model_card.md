@@ -19,8 +19,8 @@ Classifies a short English argument into one of **13 logical fallacy types**.
 
 **Example**
 
-> "Everyone I know loves this phone, so it must be the best phone ever made."
-> → *faulty generalization*
+> "Either you support this plan or you want the city to fail."
+> → *false dilemma* (97% confidence)
 
 Code, training logs and full analysis: [github.com/sushmithamjsh-source/fallacy-detector](https://github.com/sushmithamjsh-source/fallacy-detector)
 
