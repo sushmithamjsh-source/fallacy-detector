@@ -1,0 +1,26 @@
+Loading weights:   0%|          | 0/201 [00:00<?, ?it/s]Loading weights:  20%|██        | 41/201 [00:00<00:00, 387.79it/s]Loading weights:  42%|████▏     | 84/201 [00:00<00:00, 395.55it/s]Loading weights:  65%|██████▌   | 131/201 [00:00<00:00, 382.97it/s]Loading weights: 100%|██████████| 201/201 [00:00<00:00, 515.24it/s]
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Filter:   0%|          | 0/511 [00:00<?, ? examples/s]Filter: 100%|██████████| 511/511 [00:00<00:00, 75729.25 examples/s]
+Filter:   0%|          | 0/300 [00:00<?, ? examples/s]Filter: 100%|██████████| 300/300 [00:00<00:00, 57132.73 examples/s]
+                        precision    recall  f1-score   support
+
+            ad hominem       0.75      0.80      0.78        41
+            ad populum       0.69      0.83      0.76        30
+     appeal to emotion       0.93      0.57      0.70        23
+    circular reasoning       0.56      0.53      0.54        19
+          equivocation       1.00      0.20      0.33         5
+fallacy of credibility       0.47      0.47      0.47        17
+  fallacy of extension       0.79      0.52      0.63        21
+      fallacy of logic       0.54      0.50      0.52        14
+  fallacy of relevance       0.57      0.50      0.53        24
+       false causality       0.65      0.72      0.68        18
+         false dilemma       0.61      0.92      0.73        12
+ faulty generalization       0.65      0.74      0.69        61
+           intentional       0.33      0.33      0.33        15
+
+              accuracy                           0.65       300
+             macro avg       0.66      0.59      0.59       300
+          weighted avg       0.66      0.65      0.64       300
+
+{'accuracy': 0.6466666666666666, 'macro_f1': 0.5926784094919365, 'n_test': 300}
+Saved results/test_metrics.json, classification_report.txt, confusion_matrix.png
